@@ -10,8 +10,8 @@ or re-upload are not official and may mine to someone else's wallet.
 Every release has a `SHA256SUMS` file. Compare the hash of the file you downloaded with its line in that file:
 
 ```
-Windows (PowerShell):  Get-FileHash .\kminer-0.1.0-win64.zip -Algorithm SHA256
-Windows (cmd):         certutil -hashfile kminer-0.1.0-win64.zip SHA256
+Windows (PowerShell):  Get-FileHash .\kminer-0.1.1-win64.zip -Algorithm SHA256
+Windows (cmd):         certutil -hashfile kminer-0.1.1-win64.zip SHA256
 Linux:                 sha256sum -c SHA256SUMS --ignore-missing
 ```
 

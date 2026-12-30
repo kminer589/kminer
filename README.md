@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/kminer-logo-128.png" width="128" height="128" alt="Kminer logo"></p>
+
 # Kminer
 
 Kminer is a GPU miner for **PearlHash** (Pearl, PRL), built and tuned for **NVIDIA RTX 50 series** (Blackwell)
@@ -35,8 +37,8 @@ official; closed-source miners are often re-uploaded with a different dev wallet
 Every release lists a `SHA256SUMS` file. Check the file you downloaded before you unpack it:
 
 ```
-Windows (PowerShell):  Get-FileHash .\kminer-0.1.0-win64.zip -Algorithm SHA256
-Windows (cmd):         certutil -hashfile kminer-0.1.0-win64.zip SHA256
+Windows (PowerShell):  Get-FileHash .\kminer-0.1.1-win64.zip -Algorithm SHA256
+Windows (cmd):         certutil -hashfile kminer-0.1.1-win64.zip SHA256
 Linux:                 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
@@ -89,17 +91,22 @@ How it works:
 
 * 0.5 % of your **mining time** is spent on jobs for the developer's wallet. Time is measured on the GPU, so
   paused time (hotkey, temperature limit, priority programs) does not count.
-* The fee is mined in short windows of about 30 seconds, roughly every 100 minutes; the first window comes 10 to
-  20 minutes after start. Over a day this averages exactly 0.5 %.
+* The fee is taken in short windows spread over mining time. Over a day this averages exactly 0.5 %.
+* The fee time already owed carries over when you restart Kminer, so short sessions pay the same 0.5 % as long
+  ones. It is kept in a small file per GPU, `fee-gpu0.json`, in `%LOCALAPPDATA%\Kminer` (Linux:
+  `~/.local/state/kminer`). It holds only fee timing (no wallet, no hashrate) and is ignored after 7 days.
 * The fee uses a second, separate connection to **the same pool you mine on**, with the worker name
   `kminer-fee`. It logs in a few seconds before each window, so the GPU switches over between two rounds without
   reconnecting and without idling. Your own shares that are still being finished when a window starts are sent
   to your connection, never to the fee connection.
 * If the fee connection fails (for example the pool refuses the login), the window is skipped and logged, and you
   keep mining for yourself. A missed window is caught up later, by at most one extra window.
-* Every window is shown in the console with a magenta `[FEE]` tag (connect, start, end with the running fee
-  percentage, close), and fee shares are counted separately from yours (`kminer --help`, hotkey `s`, API fields
-  `fee_*`).
+* The console shows the fee once, in the startup header (`FEE: 0.5%`). After that it shows only your own
+  pool session: fee windows and fee shares are not printed, and they are never added to your accepted / rejected /
+  stale counts.
+* Every fee window and fee share is recorded in the event log (`logs\*.jsonl`: events `fee_start`, `fee_end`,
+  `fee_share`, ...) and, with `--log-file`, in the text log (lines tagged `[FEE]`), so you can check the fee at any
+  time. The API reports it too (fields `fee_*`).
 * Your wallet and the developer wallet are only ever shown masked (`abcdef...wxyz`) in the console and logs.
 
 ## Quick start
@@ -110,7 +117,7 @@ How it works:
    (or your pool account), `WORKER` = any name for this computer, `POOL` = a pool near you. Save.
 4. Double-click `start-mining-pearl.bat`.
 
-On Linux: unpack `kminer-0.1.0-linux-x64.tar.gz`, edit the `WALLET`, `WORKER` and `POOL` lines in
+On Linux: unpack `kminer-0.1.1-linux-x64.tar.gz`, edit the `WALLET`, `WORKER` and `POOL` lines in
 `start-mining-pearl.sh`, then run `./start-mining-pearl.sh`. Or directly:
 
 ```bash
@@ -223,10 +230,11 @@ kminer --pool stratum+ssl://POOL:PORT --wallet YOUR_WALLET --gpu-disable-oc
 
 | Option | Description |
 | --- | --- |
-| `--status-interval SECONDS` | Seconds between status lines. Default 30, minimum 5. |
+| `--status-interval SECONDS` | Seconds between status blocks. Default 30, minimum 5. |
 | `--no-color` | No colours. Colours are also off when the output goes to a file or pipe, or when `NO_COLOR` is set. |
+| `--verbose` | Also show every new pool job on the console (hidden by default; always in the event log). |
 | `--json` | Print every event as one JSON line instead of the console display. |
-| `--log-file PATH` | Also write the console output, without colours, to this text file (appended). |
+| `--log-file PATH` | Also write the console output, without colours, to this text file (appended), plus the dev fee windows and fee shares (`[FEE]` lines) that the console does not show. |
 | `--log PATH` | Event log in JSON lines (one row per event). Default `logs/kminer-<date>-<time>.jsonl`. |
 | `--api-enable` | Serve read-only JSON statistics on `http://127.0.0.1:21560/`. |
 | `--api-port PORT` | API port; implies `--api-enable`. |
@@ -299,19 +307,42 @@ start "Kminer GPU1" kminer.exe --pool stratum+ssl://POOL:PORT --wallet YOUR_WALL
 
 ## Console and hotkeys
 
-At start Kminer prints a banner: version, GPU (name, SMs, memory, driver), kernel, pools, worker, your masked
-wallet, the dev fee, limits and OC state. Then:
+The console is plain text (ASCII, at most 80 columns), with colours when the terminal supports them:
 
-* a status line every `--status-interval` seconds: hashrate now / 1 min / 15 min, accepted / rejected / stale
-  shares, board power, temperature, efficiency, uptime and pool latency;
-* one line per share with difficulty and pool response time; fee lines carry the `[FEE]` tag.
+```
+ KMINER 0.1.1  |  PearlHash  |  FEE: 0.5%
+ ------------------------------------------------------------
+ GPU0    NVIDIA RTX 5070  12 GB  driver 621.47
+ Pool    sg.pearl.herominers.com:1200  (TLS)
+ Worker  kminer
+ API     http://127.0.0.1:4068
+ Limits  stop at 85 C
+ Keys    [h] stats  [p] pause  [r] resume  [q] quit
+ ------------------------------------------------------------
+ 12:01:05  POOL    connected  (28 ms)
+ 12:01:40  SHARE   accepted   #1   diff 2.1 T   31 ms
+ 12:02:13  SHARE   rejected   #2   stale
+ ---- 12:05:00 -------------------------- up 00:04:00 -------
+ GPU0   128.3 TH/s   1m 128.1   15m 127.9   117 W   61 C
+        Efficiency 1.09 TH/J    Shares 12 A / 0 R / 0 S
+ ------------------------------------------------------------
+```
+
+* The header is printed once at start: GPU, pool (and failover pools), worker, API address (with `--api-enable`),
+  limits, OC settings (when set) and hotkeys. Your wallet is never shown.
+* Event lines: time, tag (`POOL`, `JOB`, `SHARE`, `GPU`, `WARN`, `ERROR`, `OC`, `KEY`) and message. Shares show
+  accepted (green), rejected with the pool's reason (red) or stale (yellow). Warnings (temperature pause, lost
+  pool connection) and errors are always shown. New pool jobs are hidden; `--verbose` shows them.
+* A status block every `--status-interval` seconds (default 30): hashrate now / 1 min / 15 min, board power,
+  temperature, efficiency (TH/J) and your accepted / rejected / stale shares, plus pause information while paused.
+
+The console shows your own pool session only; the dev fee detail is in the logs (see [Dev fee](#dev-fee)).
 
 Hotkeys (when Kminer runs in an interactive console):
 
 | Key | Action |
 | --- | --- |
-| `h` | Status line now |
-| `s` | Share statistics (yours and the fee's separately) |
+| `h` | Status block now, with the pool ping (`s` does the same) |
 | `p` | Pause mining (the pool connection stays open) |
 | `r` | Resume |
 | `q` | Quit cleanly (finishes the rounds in flight, sends their shares) |
@@ -325,16 +356,16 @@ With `--api-enable` (or `--api-port PORT`) Kminer serves a read-only JSON docume
 from other computers, and it accepts only `GET` and `HEAD`. To show it on another machine, put your own reverse
 proxy in front of it.
 
-Main fields (updated with every status line):
+Main fields (updated with every status block):
 
 | Field | Meaning |
 | --- | --- |
 | `miner`, `version`, `algorithm`, `dev_fee_percent` | Identity |
-| `TMAC_wall_s`, `TMAC_s_1m`, `TMAC_s_15m` | Hashrate (tera multiply-accumulates per second: now, 1 and 15 minute averages) |
+| `TMAC_wall_s`, `TMAC_s_1m`, `TMAC_s_15m` | Hashrate in TH/s (now, 1 and 15 minute averages; 1 TH/s = 10^12 multiply-accumulates per second, the key names keep the `TMAC` prefix) |
 | `accepted`, `rejected`, `stale` | Your shares |
 | `fee_accepted`, `fee_rejected`, `fee_stale` | Dev fee shares |
 | `fee_active`, `fee_seconds`, `mining_seconds`, `fee_percent_actual` | Fee window now, fee time, total mining time, fee share of it in % |
-| `power_w_30s`, `TMAC_per_J`, `temp_c` | Board power (30 s average), efficiency, temperature |
+| `power_w_30s`, `TMAC_per_J`, `temp_c` | Board power (30 s average), efficiency in TH/J, temperature |
 | `pool_latency_ms`, `fee_latency_ms` | Average share response time of your pool connection and of the fee connection |
 | `paused`, `thermal_pause_c` | Paused (hotkey or temperature); temperature that caused a pause |
 | `seconds`, `rounds` | Uptime, mining rounds |
@@ -351,10 +382,11 @@ curl http://127.0.0.1:21560/
 least 2 GiB of memory and 99 KiB of shared memory per block; the message names the missing one. Check with
 `kminer --list-devices`. **`kernel 780 runs on RTX 50 ... only`** — on other GPUs drop `--variant 780` / `448`.
 
-**The first dev fee line appears after 10 to 20 minutes. Is the fee higher at the start?** — No. The schedule
-averages exactly 0.5 % of mining time; the console shows the running percentage after every window.
+**Where can I see the dev fee working?** — Not on the console, which shows only your own shares. Each fee window
+and fee share is in the event log (`logs\*.jsonl`), in the `--log-file` text (`[FEE]` lines, with the running fee
+percentage after every window) and in the API (`fee_*`). The schedule averages exactly 0.5 % of mining time.
 
-**`[FEE] window skipped`** — The fee connection could not log in to your pool in time (network, or the pool
+**`[FEE] window skipped` in the log** — The fee connection could not log in to your pool in time (network, or the pool
 refused it). You keep mining for yourself; the window is retried later.
 
 **The pool shows a second worker `kminer-fee`.** — That is the dev fee connection; its shares are credited to the
@@ -376,7 +408,7 @@ firewall, and try `--tls true` or `--tls false` to match the port. Add a second 
 it verifies the kernels offline.
 
 **Where are the logs?** — The event log is in `logs\` next to where you started Kminer; `--log-file` adds a plain
-text copy of the console. Neither contains your full wallet.
+text copy of the console, plus the dev fee detail. Neither contains your full wallet.
 
 **Antivirus or SmartScreen warning** — Many antivirus programs flag every crypto miner, and `kminer.exe` is signed
 only with Kminer's self-signed certificate, which Windows does not know. Download Kminer only from https://github.com/kminer589/kminer/releases, check its SHA256 (see [Download and verify](#download-and-verify)),
