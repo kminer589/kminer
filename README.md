@@ -37,8 +37,8 @@ official; closed-source miners are often re-uploaded with a different dev wallet
 Every release lists a `SHA256SUMS` file. Check the file you downloaded before you unpack it:
 
 ```
-Windows (PowerShell):  Get-FileHash .\kminer-0.1.1-win64.zip -Algorithm SHA256
-Windows (cmd):         certutil -hashfile kminer-0.1.1-win64.zip SHA256
+Windows (PowerShell):  Get-FileHash .\kminer-0.1.2-win64.zip -Algorithm SHA256
+Windows (cmd):         certutil -hashfile kminer-0.1.2-win64.zip SHA256
 Linux:                 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
@@ -113,12 +113,14 @@ How it works:
 
 1. Install a current NVIDIA driver.
 2. Unpack the release zip into a folder (for example `C:\Kminer`).
-3. Open `start-mining-pearl.bat` in Notepad and edit the three `set` lines: `WALLET` = your Pearl wallet address
-   (or your pool account), `WORKER` = any name for this computer, `POOL` = a pool near you. Save.
-4. Double-click `start-mining-pearl.bat`.
+3. Open `start-mining-pearl.bat` in Notepad. It holds one `kminer.exe` command line: replace `YOUR_WALLET` with
+   your Pearl wallet address (or your pool account), `rig1` with any name for this computer, and change the pools
+   to ones near you if you like. Save.
+4. Double-click `start-mining-pearl.bat`. Kminer opens in its own console window; close the window or press `q`
+   to stop.
 
-On Linux: unpack `kminer-0.1.1-linux-x64.tar.gz`, edit the `WALLET`, `WORKER` and `POOL` lines in
-`start-mining-pearl.sh`, then run `./start-mining-pearl.sh`. Or directly:
+On Linux: unpack `kminer-0.1.2-linux-x64.tar.gz`, edit the same command line in `start-mining-pearl.sh`, then
+run `./start-mining-pearl.sh`. Or directly:
 
 ```bash
 export KMINER_WALLET=YOUR_WALLET            # keeps the wallet off the command line
@@ -136,12 +138,19 @@ Pool addresses look like `stratum+ssl://HOST:PORT` (TLS, recommended) or `stratu
 Take them from your pool's "Connect" or "Getting started" page, for example
 `stratum+ssl://sg.pearl.herominers.com:1200` or `stratum+ssl://prl-eu.kryptex.network:8048`.
 
+### Updating
+
+Kminer does not update itself and never checks for updates. To get a newer version, download it from the
+[release page](https://github.com/kminer589/kminer/releases), unpack it into a new folder and copy your
+command line from the old `start-mining-pearl.bat` into the new one. A new Kminer never stops or changes a
+Kminer that is already running: close the old miner window yourself before you start the new version.
+
 ## Files in the release
 
 | File | What it is |
 | --- | --- |
 | `kminer.exe` (Windows) / `kminer` (Linux) | The miner; the only file needed to mine |
-| `start-mining-pearl.bat` (Windows) / `start-mining-pearl.sh` (Linux) | Example start script: pool, wallet and worker to fill in; refuses to start with the `YOUR_WALLET` placeholder |
+| `start-mining-pearl.bat` (Windows) / `start-mining-pearl.sh` (Linux) | Start file with one `kminer` command line: put your wallet in place of `YOUR_WALLET`, then run it |
 | `help.bat` | Shows `kminer --help` (Windows) |
 | `list-gpu-devices.bat` | Shows your GPUs and whether Kminer supports them (Windows) |
 | `README.md` | This file |
@@ -230,9 +239,9 @@ kminer --pool stratum+ssl://POOL:PORT --wallet YOUR_WALLET --gpu-disable-oc
 
 | Option | Description |
 | --- | --- |
-| `--status-interval SECONDS` | Seconds between status blocks. Default 30, minimum 5. |
+| `--status-interval SECONDS` | Seconds between stats tables. Default 120, minimum 5. |
 | `--no-color` | No colours. Colours are also off when the output goes to a file or pipe, or when `NO_COLOR` is set. |
-| `--verbose` | Also show every new pool job on the console (hidden by default; always in the event log). |
+| `--verbose` | Also show every new pool job and routine GPU and pool details on the console (hidden by default; always in the event log). |
 | `--json` | Print every event as one JSON line instead of the console display. |
 | `--log-file PATH` | Also write the console output, without colours, to this text file (appended), plus the dev fee windows and fee shares (`[FEE]` lines) that the console does not show. |
 | `--log PATH` | Event log in JSON lines (one row per event). Default `logs/kminer-<date>-<time>.jsonl`. |
@@ -268,17 +277,26 @@ kminer --pool stratum+ssl://POOL:PORT --wallet YOUR_WALLET --gpu-disable-oc
 
 ## Batch file examples (Windows)
 
-`start-mining-pearl.bat` (restarts Kminer if it stops with an error; refuses to start while the wallet is still
-`YOUR_WALLET`):
+`start-mining-pearl.bat`, as shipped (two HeroMiners pools, Singapore first and Japan as failover):
 
 ```bat
 @echo off
-set WALLET=YOUR_WALLET
-set WORKER=rig1
-set POOL=stratum+ssl://sg.pearl.herominers.com:1200
+cd /d "%~dp0"
+cls
+kminer.exe --algorithm pearlhash --pool stratum+ssl://sg.pearl.herominers.com:1200,stratum+ssl://jp.pearl.herominers.com:1200 --wallet YOUR_WALLET.rig1
+
+pause
+```
+
+Add any option from the tables above to that line, for example `--temperature-limit 75` or `--api-enable`.
+
+Restart automatically if Kminer stops with an error:
+
+```bat
+@echo off
 cd /d "%~dp0"
 :loop
-kminer.exe --algorithm pearlhash --pool %POOL% --wallet %WALLET%.%WORKER%
+kminer.exe --algorithm pearlhash --pool stratum+ssl://POOL:PORT --wallet YOUR_WALLET.rig1
 if %ERRORLEVEL% EQU 0 goto end
 echo Kminer stopped with an error, restarting in 10 seconds...
 timeout /t 10
@@ -307,42 +325,54 @@ start "Kminer GPU1" kminer.exe --pool stratum+ssl://POOL:PORT --wallet YOUR_WALL
 
 ## Console and hotkeys
 
-The console is plain text (ASCII, at most 80 columns), with colours when the terminal supports them:
+The console is plain text (ASCII, at most 80 columns), in Kminer's colours when the terminal supports them
+(gold title and rules, cyan tags, green accepted, red rejected and errors, yellow warnings):
 
 ```
- KMINER 0.1.1  |  PearlHash  |  FEE: 0.5%
- ------------------------------------------------------------
- GPU0    NVIDIA RTX 5070  12 GB  driver 621.47
- Pool    sg.pearl.herominers.com:1200  (TLS)
- Worker  kminer
- API     http://127.0.0.1:4068
- Limits  stop at 85 C
- Keys    [h] stats  [p] pause  [r] resume  [q] quit
- ------------------------------------------------------------
- 12:01:05  POOL    connected  (28 ms)
- 12:01:40  SHARE   accepted   #1   diff 2.1 T   31 ms
- 12:02:13  SHARE   rejected   #2   stale
- ---- 12:05:00 -------------------------- up 00:04:00 -------
- GPU0   128.3 TH/s   1m 128.1   15m 127.9   117 W   61 C
-        Efficiency 1.09 TH/J    Shares 12 A / 0 R / 0 S
- ------------------------------------------------------------
+ KMINER 0.1.2  |  PearlHash  |  FEE: 0.5%
+ ==========================================================================
+ GPU0   NVIDIA RTX 5070   12 GB   sm_120   driver 621.47
+ Pool   sg.pearl.herominers.com:1200 (TLS)            Worker  kminer
+ Keys   s stats   h help   p pause   q quit
+ ==========================================================================
+ [16:00:02] pool    connected, difficulty 9.0 P  (279 ms)
+ [16:00:05] gpu0    mining started (lane t128)
+ [16:00:53] share   accepted   gpu0   #1     31 ms
+ [16:02:23] share   accepted   gpu0   #2     29 ms
+
+ [16:03:02] -------------------- stats   up 00:03:00 --------------------
+          GPU      TH/s     W   Efficiency   Temp   Accept  Reject  Stale
+          gpu0    128.4   121    1.06 TH/J    60C        2       0      0
+ [16:03:02] -------------------------------------------------------------
+ [16:03:50] share   rejected   gpu0   #3    Stale share
+
+ [16:05:00] ------------------ finished   up 00:04:58 -------------------
+          GPU      TH/s     W   Efficiency   Temp   Accept  Reject  Stale
+          gpu0    128.2   121    1.06 TH/J      -        2       1      0
+ [16:05:00] -------------------------------------------------------------
 ```
 
-* The header is printed once at start: GPU, pool (and failover pools), worker, API address (with `--api-enable`),
-  limits, OC settings (when set) and hotkeys. Your wallet is never shown.
-* Event lines: time, tag (`POOL`, `JOB`, `SHARE`, `GPU`, `WARN`, `ERROR`, `OC`, `KEY`) and message. Shares show
-  accepted (green), rejected with the pool's reason (red) or stale (yellow). Warnings (temperature pause, lost
-  pool connection) and errors are always shown. New pool jobs are hidden; `--verbose` shows them.
-* A status block every `--status-interval` seconds (default 30): hashrate now / 1 min / 15 min, board power,
-  temperature, efficiency (TH/J) and your accepted / rejected / stale shares, plus pause information while paused.
+* The header is printed once at start: GPU, pool (and failover pools), worker, then the API address (with
+  `--api-enable`), limits and OC settings when you set them, and the keys (in an interactive console). Your
+  wallet is never shown.
+* Event lines: time, tag (`pool`, `gpu0`, `share`, `warn`, `error`, `oc`, `key`) and message. Shares show
+  accepted, rejected with the pool's reason, or stale. Warnings (temperature pause, lost pool connection) and
+  errors are always shown. New pool jobs and routine GPU details are hidden; `--verbose` shows them.
+* A stats table every `--status-interval` seconds (default 120): hashrate (1-minute average), board power,
+  efficiency (TH/J), temperature and your accepted, rejected and stale shares, plus pause information while
+  paused. When Kminer stops, the same table titled `finished`
+  shows the averages of the whole run.
+* Colours are off when the output is not a terminal, with `--no-color`, or with `NO_COLOR` set. The
+  `--log-file` text never has colours.
 
 The console shows your own pool session only; the dev fee detail is in the logs (see [Dev fee](#dev-fee)).
 
-Hotkeys (when Kminer runs in an interactive console):
+Keys (when Kminer runs in an interactive console):
 
 | Key | Action |
 | --- | --- |
-| `h` | Status block now, with the pool ping (`s` does the same) |
+| `s` | Stats table now |
+| `h` | Show the keys |
 | `p` | Pause mining (the pool connection stays open) |
 | `r` | Resume |
 | `q` | Quit cleanly (finishes the rounds in flight, sends their shares) |
@@ -356,7 +386,7 @@ With `--api-enable` (or `--api-port PORT`) Kminer serves a read-only JSON docume
 from other computers, and it accepts only `GET` and `HEAD`. To show it on another machine, put your own reverse
 proxy in front of it.
 
-Main fields (updated with every status block):
+Main fields (updated with every stats table):
 
 | Field | Meaning |
 | --- | --- |

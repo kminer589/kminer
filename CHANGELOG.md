@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.1.2 (2026-12-30)
+
+Reorganized console.
+
+* Startup header between rules: title with the fee rate (`FEE: 0.5%`), GPU (memory, compute level, driver),
+  pool and worker, and the keys (only in an interactive console). API, limits and OC lines appear only when
+  you use them.
+* Event lines with the time in brackets and a short tag (`pool`, `gpu0`, `share`, `warn`, `error`, `oc`, `key`).
+  The pool connection line shows the pool difficulty. Routine GPU and pool details appear only with
+  `--verbose` (like new pool jobs).
+* A stats table per interval (hashrate as the 1-minute average, power, efficiency, temperature, accepted,
+  rejected and stale shares). `--status-interval` now defaults to 120 seconds.
+  When Kminer stops, the same table titled `finished` shows the averages of the run.
+* Kminer colours: gold title and rules, grey time, cyan tags, white hashrate, green accepted, red rejected and
+  errors, yellow warnings. Off when the output is not a terminal, with `--no-color` or with `NO_COLOR` set.
+* `start-mining-pearl.bat` / `.sh` are now a single editable `kminer` command line (two pools with failover);
+  the README shows a version that restarts Kminer after an error.
+* Keys: `s` shows the stats table now, `h` shows the keys, `p`, `r` and `q` as before.
+* The event log (`logs\*.jsonl`) and the API keep all their fields (the `authorized` event also records the pool
+  difficulty, the `startup` event the GPU compute capability). The `--log-file` text uses the new line format,
+  without colours, and keeps all its detail, including the `[FEE]` lines.
+
 ## v0.1.1 (2026-12-30)
 
 First public release.
