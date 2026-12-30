@@ -1,7 +1,5 @@
 # Kminer End User License Agreement
 
-**DRAFT for the owner's review. This is not legal advice; have it checked before publishing.**
-
 Version 0.1, 2026-12-30. Applies to Kminer 0.1.0 and later releases unless a newer version of this agreement ships with them.
 
 By downloading, installing, copying or running Kminer you agree to this agreement. If you do not agree, do not use Kminer.
@@ -42,7 +40,8 @@ You must not:
 Kminer is free to download. Instead of a price, Kminer mines for the developer for part of the time. The fee is
 disclosed before you use Kminer: it is shown in the README, at startup and on the console while it runs (as a separate
 `kminer-fee` worker on the same pool). The current rate is 0.5 % of mining time, a launch promotional rate until
-further notice. A later release may change the rate; the rate in effect is always stated in that release's README.
+further notice. A later release may change the rate. Any change is announced in advance in the release notes and applies only to
+releases published after the announcement; the rate in effect is always stated in that release's README.
 The fee is part of the licence: using Kminer with the fee removed or bypassed is not licensed.
 
 ## 5. No warranty
@@ -77,5 +76,7 @@ Sections 5 to 9 survive termination.
 ## 9. General
 
 If any part of this agreement is found unenforceable, the rest remains in effect. This agreement is the entire
-agreement about Kminer between you and the author. [Owner: add the governing law and venue, and a contact address,
-before publishing.]
+agreement about Kminer between you and the author. Nothing in this agreement limits rights you have under the
+mandatory consumer-protection laws of your country.
+
+Questions about this agreement: open an issue at https://github.com/kminer589/kminer/issues.
