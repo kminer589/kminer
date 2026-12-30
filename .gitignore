@@ -1,0 +1,12 @@
+# Releases-only repository: binaries are attached to GitHub Releases, never committed.
+*.exe
+*.zip
+*.tar.gz
+kminer
+logs/
+*.jsonl
+*.log
+# Personal start scripts with a real wallet
+*-mine.bat
+*-mine.sh
+.env
